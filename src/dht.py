@@ -9,20 +9,14 @@ from typing import Awaitable, Callable
 
 from .contact import Contact
 from .distance import xor_distance
+from .record import NodeRecord, RecordError
 from .routing import RoutingTable
+from .storage import LocalStore, record_key
 
 log = logging.getLogger("dht")
 
-# Типы сообщений (совпадают с protocol.MsgType, но здесь продублированы,
-# чтобы dht.py не зависел от protocol.py — удобнее для тестов).
 MSG_PING = 1
 MSG_FIND_NODE_REQUEST = 3
-
-import hashlib
-
-from .storage import LocalStore, record_key
-from .record import NodeRecord, RecordError
-
 MSG_STORE_REQUEST = 5
 MSG_FIND_VALUE_REQUEST = 7
 
@@ -65,7 +59,8 @@ class LookupLog:
 
 class DHT:
     def __init__(self, local_id: bytes, routing: RoutingTable,
-                 rpc_fn, alpha: int = 3, rpc_timeout: float = 3.0,
+                 rpc_fn: Callable[[Contact, int, dict], Awaitable[dict]],
+                 alpha: int = 3, rpc_timeout: float = 3.0,
                  replication: int = 3, ttl: float = 180.0):
         self.local_id = local_id
         self.routing = routing
@@ -79,7 +74,8 @@ class DHT:
     async def ping(self, contact: Contact) -> bool:
         try:
             await asyncio.wait_for(
-                self._rpc(contact, MSG_PING, {"nonce": 1}), timeout=self.rpc_timeout
+                self._rpc(contact, MSG_PING, {"nonce": 1}),
+                timeout=self.rpc_timeout,
             )
             contact.touch()
             return True
@@ -142,6 +138,10 @@ class DHT:
                     nc = _contact_from_payload(raw)
                     if nc.node_id == self.local_id:
                         continue
+                    try:
+                        await self.routing.add(nc)
+                    except Exception as e:
+                        log.debug("routing.add during lookup failed: %s", e)
                     if not any(s.node_id == nc.node_id for s in shortlist):
                         shortlist.append(nc)
 
@@ -169,18 +169,11 @@ class DHT:
         return log_entry
 
     async def store_record(self, record: NodeRecord) -> int:
-        """
-        Кладём запись на R ближайших к ключу узлов (плюс локально, если мы среди них).
-        Возвращает число подтверждений.
-        """
         key = record_key(record.node_id)
-        # Сначала пробуем локально
         self.store.put(key, record)
 
-        # Находим ближайших к ключу
         candidates = self.routing.closest(key, self.replication)
         if len(candidates) < self.replication:
-            # расширяем через lookup
             await self.find_node(key)
             candidates = self.routing.closest(key, self.replication)
 
@@ -199,17 +192,13 @@ class DHT:
         results = await asyncio.gather(*(do_store(c) for c in candidates))
         return sum(1 for r in results if r)
 
-    async def find_value(self, key: bytes) -> tuple[NodeRecord | None, LookupLog | None]:
-        """
-        Сначала локально; при промахе — итеративный поиск.
-        Возвращает (record, lookup_log) — log=None, если попали в локальный кэш.
-        """
+    async def find_value(self, key: bytes):
         local = self.store.get(key)
         if local is not None:
             return local, None
         return await self.iterative_find_value(key)
 
-    async def iterative_find_value(self, key: bytes) -> tuple[NodeRecord | None, LookupLog]:
+    async def iterative_find_value(self, key: bytes):
         started = time.time()
         log_entry = LookupLog(
             lookup_id=uuid.uuid4().hex,
@@ -270,12 +259,16 @@ class DHT:
                         nc = _contact_from_payload(raw)
                         if nc.node_id == self.local_id:
                             continue
+                        try:
+                            await self.routing.add(nc)
+                        except Exception as e:
+                            log.debug("routing.add during lookup failed: %s", e)
                         if not any(s.node_id == nc.node_id for s in shortlist):
                             shortlist.append(nc)
 
             log_entry.rounds.append(round_ids)
             if best_record is not None:
-                break  # нашли — дальше искать не надо
+                break
             best_unqueried = next(
                 (c for c in shortlist if c.node_id not in queried), None
             )
@@ -289,12 +282,9 @@ class DHT:
         return best_record, log_entry
 
     async def refresh_bucket(self, index: int) -> None:
-        """Refresh: ищем случайный target из диапазона bucket'а index."""
-        # генерируем случайный target с тем же префиксом, что и bucket
         import secrets
         rand = secrets.token_bytes(len(self.local_id))
         target = bytearray(self.local_id)
-        # инвертируем бит index, остальные — случайные
         byte_i = index // 8
         bit_i = 7 - (index % 8)
         for i in range(byte_i + 1, len(target)):
@@ -306,11 +296,9 @@ class DHT:
             log.debug("refresh bucket %d failed: %s", index, e)
 
     async def refresh_all(self) -> None:
-        # refresh только непустых bucket'ов, у которых давно не было активности
         for b in self.routing.buckets:
             if b.contacts:
                 await self.refresh_bucket(b.index)
 
     async def republish(self, own_record: NodeRecord) -> int:
-        """Владелец переотправляет свою запись. Возвращает число подтверждений."""
         return await self.store_record(own_record)

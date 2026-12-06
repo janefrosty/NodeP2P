@@ -1,15 +1,21 @@
 node:
+  host: 0.0.0.0
   port: 8001
-  id_bits: 160
+  id_bits: 256
   k_bucket_size: 3
   alpha: 3
   replication_factor: 3
   ttl_seconds: 180
   refresh_interval: 60
   republish_interval: 90
+  debug_peer_ips:
+    - 127.0.0.1
+    - ::1
+    - 172.18.0.1
+  republish_interval: 90
 network:
   max_frame_payload: 65536
   connect_timeout: 5.0
-  rpc_timeout: 3.0
+  rpc_timeout: 5.0
 protocol:
   version: 1

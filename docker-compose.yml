@@ -1,0 +1,151 @@
+name: NodeP2P
+
+x-node: &node-template
+  build:
+    context: .
+    dockerfile: Dockerfile
+  restart: "no"
+  environment:
+    BOOTSTRAP_PEERS: ${BOOTSTRAP_PEERS:-}
+  networks:
+    - p2p_net
+  volumes:
+    - ./docker/ca/ca.crt:/app/ca/ca.crt:ro
+
+services:
+  node1:
+    <<: *node-template
+    container_name: NodeP2P1
+    environment:
+      BOOTSTRAP_PEERS: ${BOOTSTRAP_NODE1:-}
+    ports:
+      - "18001:8001"
+    volumes:
+      - ./docker/ca/ca.crt:/app/ca/ca.crt:ro
+      - ./docker/nodes/node1:/app/state
+
+  node2:
+    <<: *node-template
+    container_name: NodeP2P2
+    environment:
+      BOOTSTRAP_PEERS: ${BOOTSTRAP_NODE2:-}
+    ports:
+      - "18002:8001"
+    volumes:
+      - ./docker/ca/ca.crt:/app/ca/ca.crt:ro
+      - ./docker/nodes/node2:/app/state
+
+  node3:
+    <<: *node-template
+    container_name: NodeP2P3
+    environment:
+      BOOTSTRAP_PEERS: ${BOOTSTRAP_NODE3:-}
+    ports:
+      - "18003:8001"
+    volumes:
+      - ./docker/ca/ca.crt:/app/ca/ca.crt:ro
+      - ./docker/nodes/node3:/app/state
+
+  node4:
+    <<: *node-template
+    container_name: NodeP2P4
+    environment:
+      BOOTSTRAP_PEERS: ${BOOTSTRAP_NODE4:-}
+    ports:
+      - "18004:8001"
+    volumes:
+      - ./docker/ca/ca.crt:/app/ca/ca.crt:ro
+      - ./docker/nodes/node4:/app/state
+
+  node5:
+    <<: *node-template
+    container_name: NodeP2P5
+    environment:
+      BOOTSTRAP_PEERS: ${BOOTSTRAP_NODE5:-}
+    ports:
+      - "18005:8001"
+    volumes:
+      - ./docker/ca/ca.crt:/app/ca/ca.crt:ro
+      - ./docker/nodes/node5:/app/state
+
+  node6:
+    <<: *node-template
+    container_name: NodeP2P6
+    environment:
+      BOOTSTRAP_PEERS: ${BOOTSTRAP_NODE6:-}
+    ports:
+      - "18006:8001"
+    volumes:
+      - ./docker/ca/ca.crt:/app/ca/ca.crt:ro
+      - ./docker/nodes/node6:/app/state
+
+  node7:
+    <<: *node-template
+    container_name: NodeP2P7
+    environment:
+      BOOTSTRAP_PEERS: ${BOOTSTRAP_NODE7:-}
+    ports:
+      - "18007:8001"
+    volumes:
+      - ./docker/ca/ca.crt:/app/ca/ca.crt:ro
+      - ./docker/nodes/node7:/app/state
+
+  node8:
+    <<: *node-template
+    container_name: NodeP2P8
+    environment:
+      BOOTSTRAP_PEERS: ${BOOTSTRAP_NODE8:-}
+    ports:
+      - "18008:8001"
+    volumes:
+      - ./docker/ca/ca.crt:/app/ca/ca.crt:ro
+      - ./docker/nodes/node8:/app/state
+
+  node9:
+    <<: *node-template
+    container_name: NodeP2P9
+    environment:
+      BOOTSTRAP_PEERS: ${BOOTSTRAP_NODE9:-}
+    ports:
+      - "18009:8001"
+    volumes:
+      - ./docker/ca/ca.crt:/app/ca/ca.crt:ro
+      - ./docker/nodes/node9:/app/state
+
+  node10:
+    <<: *node-template
+    container_name: NodeP2P10
+    environment:
+      BOOTSTRAP_PEERS: ${BOOTSTRAP_NODE10:-}
+    ports:
+      - "18010:8001"
+    volumes:
+      - ./docker/ca/ca.crt:/app/ca/ca.crt:ro
+      - ./docker/nodes/node10:/app/state
+
+  node11:
+    <<: *node-template
+    container_name: NodeP2P11
+    environment:
+      BOOTSTRAP_PEERS: ${BOOTSTRAP_NODE11:-}
+    ports:
+      - "18011:8001"
+    volumes:
+      - ./docker/ca/ca.crt:/app/ca/ca.crt:ro
+      - ./docker/nodes/node11:/app/state
+
+  node12:
+    <<: *node-template
+    container_name: NodeP2P12
+    environment:
+      BOOTSTRAP_PEERS: ${BOOTSTRAP_NODE12:-}
+    ports:
+      - "18012:8001"
+    volumes:
+      - ./docker/ca/ca.crt:/app/ca/ca.crt:ro
+      - ./docker/nodes/node12:/app/state
+
+networks:
+  p2p_net:
+    driver: bridge
+    name: p2p-jane-net

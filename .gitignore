@@ -11,3 +11,8 @@ __pycache__/
 *.crt
 state/
 ca/
+docker/ca/
+docker/nodes/
+docker/.env
+docker/results/
+
